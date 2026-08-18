@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+set -e
+echo 'Building Forge AI Software Engineer project...'
+cat > '.dockerignore' << 'FORGE_EOF'
+node_modules
+dist
+.git
+.env
+*.log
+data
+FORGE_EOF
+cat > '.env.example' << 'FORGE_EOF'
+# Forge AI provider (OpenAI-compatible)
+# Examples:
+# AI_BASE_URL=https://api.openai.com/v1
+# AI_MODEL=your-model-name
+# AI_API_KEY=your-secret-key
+#
+# You can also point AI_BASE_URL at an OpenAI-compatible local server.
+AI_BASE_URL=
+AI_MODEL=
+AI_API_KEY=
+PORT=8787
+FORGE_EOF
+cat > 'Dockerfile' << 'FORGE_EOF'
+FROM node:20-alpine
+WORKDIR /app
+COPY package*.json ./
+RUN npm install --omit=dev
+COPY . .
+RUN npm run build
+ENV NODE_ENV=production
+EXPOSE 8787
+CMD ["npm","start"]
+FORGE_EOF
+cat > 'index.html' << 'FORGE_EOF'
+<!doctype html><html><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>Forge AI — Software Engineer</title></head><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>
+FORGE_EOF
+cat > 'package.json' << 'FORGE_EOF'
+{
+  "name": "forge-ai-software-engineer",
+  "private": true,
+  "version": "1.4.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "server": "node server/index.mjs",
+    "build": "vite build",
+    "preview": "vite preview",
+    "sandbox:check": "node -e \"import('./server/sandbox/runner.js').then(()=>console.log('sandbox module OK'))\"",
+    "start": "node server/index.mjs"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "vite": "^6.0.5",
+    "express": "^4.21.2",
+    "@react-three/drei": "^9.122.0",
+    "@react-three/fiber": "^8.17.12",
+    "three": "^0.171.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
+FORGE_EOF
+cat > 'render.yaml' << 'FORGE_EOF'
+services:
+  - type: web
+    name: forge-ai-software-engineer
+    runtime: node
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: AI_BASE_URL
+        sync: false
+      - key: AI_MODEL
+        sync: false
+      - key: AI_API_KEY
+        sync: false
+      - key: FORGE_DATA_DIR
+        value: /var/data
+    disk:
+      name: forge-data
+      mountPath: /var/data
+      sizeGB: 1
+FORGE_EOF
+mkdir -p 'server/ai'
+cat > 'server/ai/orchestrator.js' << 'FORGE_EOF'
+
+import { chatCompletion } from "./provider.js";
+import { patchPrompt, planPrompt } from "./prompts.js";
+import { repairLoop } from "../repair-loop.js";
+
+function parseJson(text) {
+  const cleaned = String(text).replace(/^```json\s*/i,"").replace(/
